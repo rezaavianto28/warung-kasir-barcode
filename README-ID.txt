@@ -33,3 +33,13 @@ PEMBARUAN V3.1 - PEMBUKAAN LEBIH CEPAT
 - Aplikasi tetap dapat dibuka offline setelah file berhasil tersimpan di cache.
 - Data barang dan transaksi tetap menggunakan penyimpanan lokal yang sama; pembaruan ini tidak menghapus data.
 - Catatan: layar splash bergambar ikon saat membuka aplikasi terpasang dibuat otomatis oleh Chrome/Android dari ikon aplikasi. PWA tidak menyediakan pengaturan resmi untuk menonaktifkannya sepenuhnya. Warna latarnya disamakan dengan latar aplikasi.
+
+
+PEMBARUAN V3.2 - MENU HUTANG PELANGGAN
+- Menu Hutang untuk menyimpan data pelanggan dan melihat total piutang serta tagihan yang belum lunas.
+- Transaksi kasir dapat dipilih dengan metode pembayaran Hutang pelanggan dan wajib dikaitkan dengan pelanggan.
+- Pelanggan dapat ditambahkan dari menu Hutang atau langsung saat proses pembayaran.
+- Pembayaran hutang dapat dicatat sebagian atau lunas melalui Tunai, QRIS, atau Transfer bank. Pembayaran otomatis mengurangi tagihan paling lama terlebih dahulu.
+- Detail pelanggan menampilkan daftar tagihan dan riwayat pembayaran.
+- Data pelanggan dan riwayat pembayaran hutang ikut masuk ke file cadangan JSON.
+- Data barang dan transaksi versi sebelumnya tetap kompatibel.
