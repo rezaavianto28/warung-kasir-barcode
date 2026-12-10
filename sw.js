@@ -1,4 +1,4 @@
-const CACHE = 'kasir-warung-v7';
+const CACHE = 'kasir-warung-v8-payment-format';
 const APP_FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', event => {
