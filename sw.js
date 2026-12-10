@@ -1,4 +1,5 @@
-const CACHE = 'pesona-mart-v30-blue-yellow-theme';
+// Pesona Mart v3.1 - cache-first untuk pembukaan aplikasi lebih cepat/offline.
+const CACHE = 'pesona-mart-v31-fast-start';
 const APP_FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
@@ -23,36 +24,24 @@ self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
 
-  if (request.mode === 'navigate' || request.destination === 'document' || request.url.endsWith('/index.html')) {
-    event.respondWith((async () => {
-      const cached = await caches.match('./index.html');
-      const refresh = fetch(request, { cache: 'no-store' }).then(async response => {
-        if (response && response.ok) {
-          const cache = await caches.open(CACHE);
-          await cache.put('./index.html', response.clone());
-        }
-        return response;
-      });
-      if (cached) {
-        event.waitUntil(refresh.catch(() => {}));
-        return cached;
-      }
-      try { return await refresh; }
-      catch (error) { return Response.error(); }
-    })());
-    return;
-  }
-
+  // Dokumen utama dan aset lokal langsung dilayani dari cache agar aplikasi segera tampil.
   event.respondWith((async () => {
-    const cached = await caches.match(request);
+    const cached = await caches.match(request, {ignoreSearch: request.mode === 'navigate'});
     if (cached) return cached;
     try {
       const response = await fetch(request);
       if (response && response.ok) {
         const cache = await caches.open(CACHE);
-        await cache.put(request, response.clone());
+        const key = request.mode === 'navigate' ? './' : request;
+        await cache.put(key, response.clone());
       }
       return response;
-    } catch (error) { return Response.error(); }
+    } catch (error) {
+      if (request.mode === 'navigate') {
+        const shell = await caches.match('./index.html');
+        if (shell) return shell;
+      }
+      return Response.error();
+    }
   })());
 });

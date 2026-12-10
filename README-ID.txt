@@ -26,3 +26,10 @@ CATATAN PENTING
 - Untuk memindahkan data ke perangkat lain: Cadangkan dari perangkat lama, lalu Pulihkan file JSON di perangkat baru.
 - Pemindaian kamera menggunakan BarcodeDetector API. Dukungan format/browser dapat berbeda; scanner USB/Bluetooth menjadi alternatif.
 - Uji pencetakan struk dan scanner pada perangkat yang akan dipakai sebelum operasional.
+
+
+PEMBARUAN V3.1 - PEMBUKAAN LEBIH CEPAT
+- App shell dan aset lokal menggunakan cache-first agar halaman langsung dibuka dari cache setelah pertama kali dimuat.
+- Aplikasi tetap dapat dibuka offline setelah file berhasil tersimpan di cache.
+- Data barang dan transaksi tetap menggunakan penyimpanan lokal yang sama; pembaruan ini tidak menghapus data.
+- Catatan: layar splash bergambar ikon saat membuka aplikasi terpasang dibuat otomatis oleh Chrome/Android dari ikon aplikasi. PWA tidak menyediakan pengaturan resmi untuk menonaktifkannya sepenuhnya. Warna latarnya disamakan dengan latar aplikasi.

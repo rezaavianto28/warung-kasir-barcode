@@ -1,7 +1,7 @@
 {
   "name": "Pesona Mart",
   "short_name": "Pesona Mart",
-  "description": "Aplikasi kasir Pesona Mart dengan scan barcode.",
+  "description": "Aplikasi kasir Pesona Mart.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
