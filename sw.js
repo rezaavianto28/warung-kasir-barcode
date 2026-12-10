@@ -1,4 +1,4 @@
-const CACHE = 'pesona-mart-v27-custom-icon';
+const CACHE = 'pesona-mart-v28-blue-yellow-theme';
 const APP_FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
