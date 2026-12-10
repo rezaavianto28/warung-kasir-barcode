@@ -219,7 +219,12 @@
   function stopScanner(){if(scanTimer){clearInterval(scanTimer);scanTimer=null}if(scannerStream){scannerStream.getTracks().forEach(t=>t.stop());scannerStream=null}}
   function exportBackup(){const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});download(blob,`backup-kasir-${todayKey()}.json`)}
   function download(blob,name){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-  function exportCSV(){const rows=[['Invoice','Tanggal','Nama barang','Qty','Harga','Subtotal','Total transaksi'],...data.transactions.flatMap(t=>t.items.map(i=>[t.invoice,dateFmt(t.createdAt),i.name,i.qty,i.price,i.qty*i.price,t.total]))];const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\n');download(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),`laporan-kasir-${todayKey()}.csv`)}
+  function exportCSV(){
+    const rows=[['Invoice','Tanggal','Nama barang','Qty','Harga','Subtotal','Total transaksi','Metode pembayaran'],
+      ...data.transactions.flatMap(t=>t.items.map(i=>[t.invoice,dateFmt(t.createdAt),i.name,i.qty,i.price,i.qty*i.price,t.total,t.paymentMethod||'Tunai']))];
+    const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
+    download(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),`laporan-kasir-${todayKey()}.csv`)
+  }
   function openShopNameEditor(){openModal('Ubah nama warung',`<form id="shopNameForm"><div class="field"><label>Nama warung *</label><input class="input" id="shopNameInput" name="shopName" maxlength=50 required value="${esc(data.shopName||'Kasir Warung')}" placeholder="Contoh: Warung Berkah"></div><button class="btn primary full" type="submit">Simpan nama</button></form>`);document.getElementById('shopNameForm').onsubmit=e=>{e.preventDefault();const name=document.getElementById('shopNameInput').value.trim();if(!name)return notify('Nama warung tidak boleh kosong.');data.shopName=name;save();closeModal();render();notify('Nama warung berhasil diubah.')};}
   async function restoreBackup(e){const file=e.target.files[0];if(!file)return;try{const obj=JSON.parse(await file.text());if(!obj||!Array.isArray(obj.products)||!Array.isArray(obj.transactions))throw new Error('Format tidak sesuai');if(!confirm('Pulihkan cadangan? Data yang sekarang akan diganti dengan data di file.'))return;data={...defaultData(),...obj};save();cart=[];render();notify('Data berhasil dipulihkan.')}catch(err){notify('File cadangan tidak valid.')}e.target.value=''}
   document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>setPage(b.dataset.page)));
