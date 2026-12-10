@@ -51,6 +51,8 @@
   function sum(a,f){return a.reduce((t,x)=>t+f(x),0)}
   function todayTransactions(){return data.transactions.filter(t=>dayKey(t.createdAt)===todayKey())}
   function totalToday(){return sum(todayTransactions(),t=>t.total)}
+  function transactionCost(t){return (t.items||[]).every(i=>Number.isFinite(Number(i.cost)))?sum(t.items,i=>(Number(i.cost)||0)*(Number(i.qty)||0)):null}
+  function knownProfit(transactions){const known=transactions.filter(t=>transactionCost(t)!==null);return {knownCount:known.length,unknownCount:transactions.length-known.length,cost:sum(known,t=>transactionCost(t)),profit:sum(known,t=>Number(t.total||0)-transactionCost(t))}}
   function render(){
     const root=document.getElementById('page');
     if(page==='home')root.innerHTML=homeHTML();
@@ -94,9 +96,30 @@
     <div class="card"><div class="searchrow"><input class="input" id="productSearch" placeholder="Cari nama / barcode barang…"><button class="btn ghost" id="scanProduct">▣</button></div><div class="small muted" style="margin-top:8px">Isi barcode dengan scan kamera atau scan menggunakan scanner USB/Bluetooth.</div></div>
     <div id="productList" class="product-list">${productRowsHTML('')}</div>`}
   function productRowsHTML(q){const s=(q||'').toLowerCase();const list=data.products.filter(p=>p.name.toLowerCase().includes(s)||String(p.barcode||'').toLowerCase().includes(s));if(!list.length)return '<div class="card empty">Belum ada barang. Tekan Tambah untuk memasukkan barang pertama.</div>';return list.map(p=>`<div class="item"><div class="item-main"><div class="item-name">${esc(p.name)}</div><div class="item-meta">${p.barcode?`Barcode: ${esc(p.barcode)} • `:'Tanpa barcode • '}Modal ${rupiah(p.cost)}</div><div class="item-meta">Stok: <b>${p.stock}</b></div></div><div style="text-align:right"><div class="price">${rupiah(p.price)}</div><div class="row" style="margin-top:6px;justify-content:flex-end"><button class="btn sm" data-edit="${esc(p.id)}">Edit</button><button class="btn sm danger" data-delete="${esc(p.id)}">Hapus</button></div></div></div>`).join('')}
-  function reportsHTML(){const tx=[...data.transactions].sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));const month=new Date().toISOString().slice(0,7);const monthTx=tx.filter(t=>String(t.createdAt).slice(0,7)===month);return `<div class="page-title">Laporan & riwayat</div><div class="grid"><div class="stat"><div class="label">Omzet hari ini</div><div class="value">${rupiah(totalToday())}</div></div><div class="stat"><div class="label">Omzet bulan ini</div><div class="value">${rupiah(sum(monthTx,t=>t.total))}</div></div></div>
-    <div class="card" style="margin-top:14px"><div class="card-head"><h3>Riwayat transaksi</h3><span class="pill">${tx.length} transaksi</span></div><div class="history-list">${tx.length?tx.slice(0,50).map(t=>`<button class="item" style="text-align:left;width:100%" data-detail="${esc(t.id)}"><div class="item-main"><div class="item-name">${esc(t.invoice)}</div><div class="item-meta">${dateFmt(t.createdAt)} • ${t.items.length} jenis barang</div></div><div class="price">${rupiah(t.total)}</div><span class="muted">›</span></button>`).join(''):'<div class="empty">Belum ada transaksi yang selesai.</div>'}</div></div>
-    <div class="row"><button class="btn primary full" id="exportExcel">Ekspor laporan Excel</button></div><div class="footer-note">Laporan dihitung dari transaksi yang tersimpan di perangkat ini.</div>`}
+  function reportsHTML(){
+    const tx=[...data.transactions].sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
+    const month=new Date().toISOString().slice(0,7);
+    const monthTx=tx.filter(t=>String(t.createdAt).slice(0,7)===month);
+    const today=todayTransactions(),todayProfit=knownProfit(today),monthProfit=knownProfit(monthTx);
+    const allProfit=knownProfit(tx);
+    return `<div class="page-title">Laporan & riwayat</div>
+      <div class="grid">
+        <div class="stat"><div class="label">Omzet hari ini</div><div class="value">${rupiah(sum(today,t=>t.total))}</div></div>
+        <div class="stat"><div class="label">Omzet bulan ini</div><div class="value">${rupiah(sum(monthTx,t=>t.total))}</div></div>
+        <div class="stat"><div class="label">HPP hari ini</div><div class="value">${todayProfit.unknownCount? 'Belum lengkap':rupiah(todayProfit.cost)}</div><div class="hint">Harga pokok barang terjual</div></div>
+        <div class="stat"><div class="label">Laba kotor hari ini</div><div class="value">${todayProfit.unknownCount?'Belum lengkap':rupiah(todayProfit.profit)}</div><div class="hint">Omzet dikurangi HPP</div></div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <div class="card-head"><h3>Ringkasan keuntungan bulan ini</h3></div>
+        <div class="tableline"><span>HPP bulan ini</span><b>${monthProfit.unknownCount?'Belum lengkap':rupiah(monthProfit.cost)}</b></div>
+        <div class="tableline"><span>Laba kotor bulan ini</span><b>${monthProfit.unknownCount?'Belum lengkap':rupiah(monthProfit.profit)}</b></div>
+        <div class="tableline"><span>Transaksi dengan data modal</span><b>${monthProfit.knownCount} dari ${monthTx.length}</b></div>
+        ${allProfit.unknownCount?`<div class="note">Ada ${allProfit.unknownCount} transaksi lama yang belum memiliki catatan harga modal saat penjualan. Laba transaksi tersebut tidak dihitung agar laporan tidak menyesatkan. Transaksi baru akan menyimpan harga modal otomatis.</div>`:''}
+      </div>
+      <div class="card"><div class="card-head"><h3>Riwayat transaksi</h3><span class="pill">${tx.length} transaksi</span></div><div class="history-list">${tx.length?tx.slice(0,50).map(t=>`<button class="item" style="text-align:left;width:100%" data-detail="${esc(t.id)}"><div class="item-main"><div class="item-name">${esc(t.invoice)}</div><div class="item-meta">${dateFmt(t.createdAt)} • ${t.items.length} jenis barang</div></div><div class="price">${rupiah(t.total)}</div><span class="muted">›</span></button>`).join(''):'<div class="empty">Belum ada transaksi yang selesai.</div>'}</div></div>
+      <div class="row"><button class="btn primary full" id="exportExcel">Ekspor laporan Excel</button></div>
+      <div class="footer-note">Laba kotor = omzet dikurangi harga modal barang terjual. Belum termasuk biaya operasional, sewa, listrik, atau biaya QRIS.</div>`;
+  }
   function bindPage(){
     document.getElementById('startCashier')?.addEventListener('click',()=>setPage('cashier'));
     const cs=document.getElementById('cashSearch');if(cs){cs.addEventListener('input',e=>{search=e.target.value;document.getElementById('searchResults').innerHTML=searchResultsHTML()});cs.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addByBarcode(cs.value.trim());}});}
@@ -119,7 +142,7 @@
   }
   function normalizeBarcode(code){return String(code??'').replace(/[\s\r\n]/g,'').trim()}
   function addByBarcode(code){const scanned=normalizeBarcode(code);if(!scanned)return;const p=data.products.find(x=>normalizeBarcode(x.barcode)===scanned);if(p){search='';addToCart(p.id);notify(`${p.name} masuk ke keranjang.`)}else notify(`Barcode ${scanned} belum terdaftar. Tambahkan barcode di menu Barang.`)}
-  function addToCart(id){const p=data.products.find(x=>x.id===id);if(!p)return;if(p.stock<=0){notify('Stok barang habis.');return}const found=cart.find(x=>x.id===id);if(found){if(found.qty>=p.stock){notify('Jumlah melebihi stok tersedia.');return}found.qty++}else cart.push({id:p.id,name:p.name,price:p.price,qty:1});render()}
+  function addToCart(id){const p=data.products.find(x=>x.id===id);if(!p)return;if(p.stock<=0){notify('Stok barang habis.');return}const found=cart.find(x=>x.id===id);if(found){if(found.qty>=p.stock){notify('Jumlah melebihi stok tersedia.');return}found.qty++}else cart.push({id:p.id,name:p.name,price:p.price,cost:Number(p.cost)||0,qty:1});render()}
   function changeQty(id,delta){const c=cart.find(x=>x.id===id),p=data.products.find(x=>x.id===id);if(!c)return;c.qty+=delta;if(c.qty<=0)cart=cart.filter(x=>x.id!==id);else if(p&&c.qty>p.stock){c.qty=p.stock;notify('Jumlah dibatasi sesuai stok.')}render()}
   function openModal(title,body){document.getElementById('modalRoot').innerHTML=`<div class="modal" id="modalBackdrop"><section class="sheet"><div class="sheet-head"><h2>${title}</h2><button class="close" id="modalClose" aria-label="Tutup">×</button></div>${body}</section></div>`;document.getElementById('modalClose').onclick=closeModal;document.getElementById('modalBackdrop').addEventListener('click',e=>{if(e.target.id==='modalBackdrop')closeModal()})}
   function closeModal(){stopScanner();document.getElementById('modalRoot').innerHTML=''}
@@ -159,7 +182,7 @@
       if(paymentMethod==='Tunai'&&(!Number.isFinite(amount)||amount<total)){notify('Uang diterima masih kurang.');return}
       for(const item of cart){const p=data.products.find(x=>x.id===item.id);if(!p||p.stock<item.qty){notify(`Stok ${item.name} tidak mencukupi.`);return}}
       const now=new Date().toISOString();
-      const tx={id:crypto.randomUUID(),invoice:'TRX-'+now.replace(/[-:TZ.]/g,'').slice(0,14),createdAt:now,items:cart.map(x=>({...x})),total,paid:amount,change:paymentMethod==='Tunai'?amount-total:0,paymentMethod};
+      const tx={id:crypto.randomUUID(),invoice:'TRX-'+now.replace(/[-:TZ.]/g,'').slice(0,14),createdAt:now,items:cart.map(x=>({...x,cost:Number(x.cost)||0})),total,paid:amount,change:paymentMethod==='Tunai'?amount-total:0,paymentMethod};
       for(const item of cart){data.products.find(p=>p.id===item.id).stock-=item.qty}
       data.transactions.push(tx);cart=[];save();closeModal();setPage('cashier');printReceipt(tx);notify('Transaksi berhasil disimpan.');
     };
@@ -217,7 +240,7 @@
     }catch(err){closeModal();notify('Kamera tidak bisa dibuka. Izinkan akses kamera atau gunakan scanner USB/Bluetooth.')}
   }
   function stopScanner(){if(scanTimer){clearInterval(scanTimer);scanTimer=null}if(scannerStream){scannerStream.getTracks().forEach(t=>t.stop());scannerStream=null}}
-  function exportBackup(){const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});download(blob,`backup-kasir-${todayKey()}.json`)}
+  function exportBackup(){const backup={...data,backupFormat:'PesonaMartBackup',backupVersion:2,backupAt:new Date().toISOString()};const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});download(blob,`backup-pesona-mart-${todayKey()}.json`)}
   function download(blob,name){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
   function xmlCell(value,type='String',style=''){
     const safe=String(value??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
@@ -225,8 +248,9 @@
   }
   function exportExcel(){
     const tx=data.transactions||[];
-    const details=tx.flatMap(t=>(t.items||[]).map(i=>({invoice:t.invoice,date:dateFmt(t.createdAt),name:i.name,qty:Number(i.qty)||0,price:Number(i.price)||0,subtotal:(Number(i.qty)||0)*(Number(i.price)||0),total:Number(t.total)||0,method:t.paymentMethod||'Tunai'})));
+    const details=tx.flatMap(t=>(t.items||[]).map(i=>({invoice:t.invoice,date:dateFmt(t.createdAt),name:i.name,qty:Number(i.qty)||0,price:Number(i.price)||0,cost:i.cost===undefined?null:Number(i.cost)||0,costTotal:i.cost===undefined?null:(Number(i.cost)||0)*(Number(i.qty)||0),subtotal:(Number(i.qty)||0)*(Number(i.price)||0),total:Number(t.total)||0,profit:i.cost===undefined?null:((Number(i.price)||0)-(Number(i.cost)||0))*(Number(i.qty)||0),method:t.paymentMethod||'Tunai'})));
     const totalSales=tx.reduce((s,t)=>s+(Number(t.total)||0),0);
+    const profitSummary=knownProfit(tx);
     const paymentTotals={Tunai:0,QRIS:0,'Transfer bank':0};
     tx.forEach(t=>{const m=t.paymentMethod||'Tunai';paymentTotals[m]=(paymentTotals[m]||0)+(Number(t.total)||0)});
     const summaryRows=[
@@ -238,6 +262,9 @@
       `<Row>${xmlCell('Total transaksi')}${xmlCell(tx.length,'Number','Number')}</Row>`,
       `<Row>${xmlCell('Total penjualan')}${xmlCell(totalSales,'Number','Currency')}</Row>`,
       `<Row>${xmlCell('Rata-rata transaksi')}${xmlCell(tx.length?Math.round(totalSales/tx.length):0,'Number','Currency')}</Row>`,
+      `<Row>${xmlCell('Total HPP (transaksi dengan data modal)')}${xmlCell(profitSummary.cost,'Number','Currency')}</Row>`,
+      `<Row>${xmlCell('Laba kotor (transaksi dengan data modal)')}${xmlCell(profitSummary.profit,'Number','Currency')}</Row>`,
+      `<Row>${xmlCell('Transaksi tanpa data modal')}${xmlCell(profitSummary.unknownCount,'Number','Number')}</Row>`,
       `<Row/>`,
       `<Row>${xmlCell('Penjualan berdasarkan metode','String','Section')}</Row>`,
       `<Row>${xmlCell('Tunai')}${xmlCell(paymentTotals.Tunai||0,'Number','Currency')}</Row>`,
@@ -245,10 +272,12 @@
       `<Row>${xmlCell('Transfer bank')}${xmlCell(paymentTotals['Transfer bank']||0,'Number','Currency')}</Row>`
     ].join('');
     const detailRows=[
-      `<Row>${['Invoice','Tanggal','Nama barang','Qty','Harga satuan','Subtotal barang','Total transaksi','Metode pembayaran'].map(x=>xmlCell(x,'String','Header')).join('')}</Row>`,
+      `<Row>${['Invoice','Tanggal','Nama barang','Qty','Harga jual/unit','Modal/unit','Subtotal jual','Total modal','Laba kotor','Total transaksi','Metode pembayaran'].map(x=>xmlCell(x,'String','Header')).join('')}</Row>`,
       ...details.map(d=>`<Row>${[
         xmlCell(d.invoice),xmlCell(d.date),xmlCell(d.name),xmlCell(d.qty,'Number','Number'),
-        xmlCell(d.price,'Number','Currency'),xmlCell(d.subtotal,'Number','Currency'),
+        xmlCell(d.price,'Number','Currency'),xmlCell(d.cost===null?'Belum tercatat':d.cost,d.cost===null?'String':'Number',d.cost===null?'':'Currency'),
+        xmlCell(d.subtotal,'Number','Currency'),xmlCell(d.costTotal===null?'Belum tercatat':d.costTotal,d.costTotal===null?'String':'Number',d.costTotal===null?'':'Currency'),
+        xmlCell(d.profit===null?'Belum tercatat':d.profit,d.profit===null?'String':'Number',d.profit===null?'':'Currency'),
         xmlCell(d.total,'Number','Currency'),xmlCell(d.method)
       ].join('')}</Row>`)
     ].join('');
@@ -265,7 +294,7 @@
 <Style ss:ID="Number"><NumberFormat ss:Format="#,##0"/></Style>
 </Styles>
 <Worksheet ss:Name="Ringkasan"><Table ss:DefaultColumnWidth="150"><Column ss:Width="220"/><Column ss:Width="150"/>${summaryRows}</Table><WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><FreezePanes/><FrozenNoSplit/><SplitHorizontal>5</SplitHorizontal><TopRowBottomPane>5</TopRowBottomPane><ActivePane>2</ActivePane></WorksheetOptions></Worksheet>
-<Worksheet ss:Name="Detail Transaksi"><Table ss:DefaultColumnWidth="110"><Column ss:Width="190"/><Column ss:Width="115"/><Column ss:Width="210"/><Column ss:Width="55"/><Column ss:Width="110"/><Column ss:Width="120"/><Column ss:Width="130"/><Column ss:Width="120"/>${detailRows}</Table><WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><FreezePanes/><FrozenNoSplit/><SplitHorizontal>1</SplitHorizontal><TopRowBottomPane>1</TopRowBottomPane><ActivePane>2</ActivePane></WorksheetOptions></Worksheet>
+<Worksheet ss:Name="Detail Transaksi"><Table ss:DefaultColumnWidth="110"><Column ss:Width="190"/><Column ss:Width="115"/><Column ss:Width="210"/><Column ss:Width="55"/><Column ss:Width="110"/><Column ss:Width="110"/><Column ss:Width="120"/><Column ss:Width="120"/><Column ss:Width="120"/><Column ss:Width="130"/><Column ss:Width="120"/>${detailRows}</Table><WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><FreezePanes/><FrozenNoSplit/><SplitHorizontal>1</SplitHorizontal><TopRowBottomPane>1</TopRowBottomPane><ActivePane>2</ActivePane></WorksheetOptions></Worksheet>
 </Workbook>`;
     download(new Blob([workbook],{type:'application/vnd.ms-excel;charset=utf-8'}),`laporan-kasir-${todayKey()}.xls`);
   }
@@ -276,7 +305,23 @@
     download(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),`laporan-kasir-${todayKey()}.csv`)
   }
   function openShopNameEditor(){openModal('Ubah nama warung',`<form id="shopNameForm"><div class="field"><label>Nama warung *</label><input class="input" id="shopNameInput" name="shopName" maxlength=50 required value="${esc(data.shopName||'Kasir Warung')}" placeholder="Contoh: Warung Berkah"></div><button class="btn primary full" type="submit">Simpan nama</button></form>`);document.getElementById('shopNameForm').onsubmit=e=>{e.preventDefault();const name=document.getElementById('shopNameInput').value.trim();if(!name)return notify('Nama warung tidak boleh kosong.');data.shopName=name;save();closeModal();render();notify('Nama warung berhasil diubah.')};}
-  async function restoreBackup(e){const file=e.target.files[0];if(!file)return;try{const obj=JSON.parse(await file.text());if(!obj||!Array.isArray(obj.products)||!Array.isArray(obj.transactions))throw new Error('Format tidak sesuai');if(!confirm('Pulihkan cadangan? Data yang sekarang akan diganti dengan data di file.'))return;data={...defaultData(),...obj};save();cart=[];render();notify('Data berhasil dipulihkan.')}catch(err){notify('File cadangan tidak valid.')}e.target.value=''}
+  async function restoreBackup(e){
+    const file=e.target.files[0];if(!file)return;
+    try{
+      const obj=JSON.parse(await file.text());
+      if(!obj||!Array.isArray(obj.products)||!Array.isArray(obj.transactions))throw new Error('Struktur file tidak sesuai');
+      if(obj.products.some(p=>!p||typeof p.name!=='string'||!p.name.trim()||!Number.isFinite(Number(p.price))||!Number.isFinite(Number(p.cost))||!Number.isFinite(Number(p.stock))||Number(p.price)<0||Number(p.cost)<0||Number(p.stock)<0))throw new Error('Data barang tidak valid');
+      if(obj.transactions.some(t=>!t||typeof t.invoice!=='string'||!t.createdAt||!Array.isArray(t.items)||!Number.isFinite(Number(t.total))||Number(t.total)<0||t.items.some(i=>!i||typeof i.name!=='string'||!Number.isFinite(Number(i.qty))||Number(i.qty)<=0||!Number.isFinite(Number(i.price))||Number(i.price)<0)))throw new Error('Data transaksi tidak valid');
+      const ids=obj.products.map(p=>p.id).filter(Boolean);
+      if(new Set(ids).size!==ids.length)throw new Error('ID barang ganda');
+      if(!confirm(`Pulihkan ${obj.products.length} barang dan ${obj.transactions.length} transaksi dari cadangan? Data saat ini akan diganti.`))return;
+      const next={...defaultData(),...obj,products:obj.products.map(p=>({...p,cost:Number(p.cost)||0,price:Number(p.price)||0,stock:Math.floor(Number(p.stock)||0)})),transactions:obj.transactions.map(t=>({...t,total:Number(t.total)||0,items:t.items.map(i=>({...i,qty:Number(i.qty),price:Number(i.price),...(i.cost!==undefined?{cost:Number(i.cost)}:{})}))}))};
+      const previous=localStorage.getItem(KEY);
+      try{localStorage.setItem(KEY,JSON.stringify(next));data=next;}catch(storageError){if(previous!==null)localStorage.setItem(KEY,previous);throw storageError;}
+      cart=[];render();notify('Data berhasil dipulihkan dan diperiksa.');
+    }catch(err){notify('Cadangan tidak valid atau penyimpanan penuh. Data lama tetap dipertahankan.');}
+    e.target.value='';
+  }
   document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>setPage(b.dataset.page)));
   document.getElementById('todayText').textContent=new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));

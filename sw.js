@@ -1,4 +1,4 @@
-const CACHE = 'kasir-warung-v11-excel-only';
+const CACHE = 'pesona-mart-v24-profit-backup';
 const APP_FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', event => {
