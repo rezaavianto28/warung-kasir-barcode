@@ -1,5 +1,5 @@
-const CACHE = 'pesona-mart-v25-no-cart-header';
-const APP_FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
+const CACHE = 'pesona-mart-v27-custom-icon';
+const APP_FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -12,7 +12,9 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(key => key.startsWith('kasir-warung-') && key !== CACHE).map(key => caches.delete(key)));
+    await Promise.all(keys
+      .filter(key => key.startsWith('pesona-mart-') && key !== CACHE)
+      .map(key => caches.delete(key)));
     await self.clients.claim();
   })());
 });
@@ -21,19 +23,22 @@ self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
 
-  // Always check the network first for HTML so published updates appear promptly.
   if (request.mode === 'navigate' || request.destination === 'document' || request.url.endsWith('/index.html')) {
     event.respondWith((async () => {
-      try {
-        const response = await fetch(request, { cache: 'no-store' });
+      const cached = await caches.match('./index.html');
+      const refresh = fetch(request, { cache: 'no-store' }).then(async response => {
         if (response && response.ok) {
           const cache = await caches.open(CACHE);
           await cache.put('./index.html', response.clone());
         }
         return response;
-      } catch (error) {
-        return (await caches.match('./index.html')) || Response.error();
+      });
+      if (cached) {
+        event.waitUntil(refresh.catch(() => {}));
+        return cached;
       }
+      try { return await refresh; }
+      catch (error) { return Response.error(); }
     })());
     return;
   }
@@ -45,11 +50,9 @@ self.addEventListener('fetch', event => {
       const response = await fetch(request);
       if (response && response.ok) {
         const cache = await caches.open(CACHE);
-        cache.put(request, response.clone());
+        await cache.put(request, response.clone());
       }
       return response;
-    } catch (error) {
-      return Response.error();
-    }
+    } catch (error) { return Response.error(); }
   })());
 });
