@@ -101,7 +101,7 @@
     document.getElementById('startCashier')?.addEventListener('click',()=>setPage('cashier'));
     const cs=document.getElementById('cashSearch');if(cs){cs.addEventListener('input',e=>{search=e.target.value;document.getElementById('searchResults').innerHTML=searchResultsHTML()});cs.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addByBarcode(cs.value.trim());}});}
     document.getElementById('clearSearch')?.addEventListener('click',()=>{search='';render()});
-    document.getElementById('openScanner')?.addEventListener('click',()=>openScanner(v=>addByBarcode(v)));
+    document.getElementById('openScanner')?.addEventListener('click',()=>openScanner(v=>addByBarcode(v),true));
     document.getElementById('clearCart')?.addEventListener('click',()=>{cart=[];render()});
     document.querySelectorAll('[data-qty]').forEach(b=>b.addEventListener('click',()=>changeQty(b.dataset.qty,Number(b.dataset.delta))));
     document.getElementById('checkoutBtn')?.addEventListener('click',openCheckout);
@@ -137,10 +137,36 @@
   function receiptHTML(t){return `<div class="receipt"><h2>${esc(data.shopName)}</h2><p>Terima kasih sudah berbelanja</p><p>${dateFmt(t.createdAt)}</p><p>${esc(t.invoice)}</p><hr>${t.items.map(i=>`<div>${esc(i.name)}</div><div class="rline"><span>${i.qty} x ${rupiah(i.price)}</span><b>${rupiah(i.qty*i.price)}</b></div>`).join('')}<hr><div class="rline"><b>TOTAL</b><b>${rupiah(t.total)}</b></div><div class="rline"><span>Bayar</span><span>${rupiah(t.paid)}</span></div><div class="rline"><span>Kembali</span><span>${rupiah(t.change)}</span></div><hr><p>Barang yang sudah dibeli</p><p>tidak dapat dikembalikan.</p></div>`}
   function printReceipt(t){document.getElementById('printArea').innerHTML=receiptHTML(t);window.print()}
   function showTransaction(id){const t=data.transactions.find(x=>x.id===id);if(!t)return;openModal('Detail transaksi',`${receiptHTML(t)}<button class="btn primary full" style="margin-top:14px" id="reprint">Cetak ulang struk</button>`);document.getElementById('reprint').onclick=()=>printReceipt(t)}
-  async function openScanner(onDetected){if(!('BarcodeDetector'in window)){openModal('Scan barcode',`<div class="note">Fitur scan kamera belum didukung oleh browser ini. Gunakan Chrome versi terbaru di Android, atau scanner barcode USB/Bluetooth yang terhubung ke HP.</div><div class="field"><label>Masukkan barcode manual</label><input id="manualCode" class="input" placeholder="Nomor barcode" inputmode="numeric"></div><button id="manualUse" class="btn primary full">Gunakan barcode</button>`);document.getElementById('manualUse').onclick=()=>{const v=document.getElementById('manualCode').value.trim();if(!v)return notify('Masukkan nomor barcode.');closeModal();onDetected?onDetected(v):addByBarcode(v)};return}
+  async function openScanner(onDetected,continuous=false){if(!('BarcodeDetector'in window)){openModal('Scan barcode',`<div class="note">Fitur scan kamera belum didukung oleh browser ini. Gunakan Chrome versi terbaru di Android, atau scanner barcode USB/Bluetooth yang terhubung ke HP.</div><div class="field"><label>Masukkan barcode manual</label><input id="manualCode" class="input" placeholder="Nomor barcode" inputmode="numeric"></div><button id="manualUse" class="btn primary full">Gunakan barcode</button>`);document.getElementById('manualUse').onclick=()=>{const v=document.getElementById('manualCode').value.trim();if(!v)return notify('Masukkan nomor barcode.');closeModal();onDetected?onDetected(v):addByBarcode(v)};return}
     let detector;try{detector=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128','code_39','itf','qr_code']})}catch(e){detector=new BarcodeDetector()}
-    openModal('Arahkan kamera ke barcode',`<div class="video-wrap"><video id="scanVideo" autoplay muted playsinline></video><div class="scan-line"></div></div><div class="note">Pastikan barcode terlihat jelas, tidak silau, dan berada di tengah kotak. Kamera perlu izin akses.</div><button class="btn ghost full" id="cancelScan">Batal</button>`);
-    try{scannerStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});const video=document.getElementById('scanVideo');if(!video)return;video.srcObject=scannerStream;await video.play();scanTimer=setInterval(async()=>{try{if(video.readyState<2)return;const codes=await detector.detect(video);if(codes.length){const value=codes[0].rawValue;closeModal();if(onDetected)onDetected(value);else addByBarcode(value)}}catch(e){}},250);document.getElementById('cancelScan').onclick=closeModal}catch(err){closeModal();notify('Kamera tidak bisa dibuka. Izinkan akses kamera atau gunakan scanner USB/Bluetooth.')}
+    openModal(continuous?'Scan berkelanjutan':'Arahkan kamera ke barcode',`<div class="video-wrap"><video id="scanVideo" autoplay muted playsinline></video><div class="scan-line"></div></div><div class="note" id="scanStatus">${continuous?'Kamera akan tetap terbuka. Setiap barcode yang terbaca langsung masuk ke keranjang. Arahkan produk berikutnya ke kamera.':'Pastikan barcode terlihat jelas, tidak silau, dan berada di tengah kotak.'} Kamera perlu izin akses.</div><button class="btn ghost full" id="cancelScan">Selesai / Tutup kamera</button>`);
+    try{
+      scannerStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+      const video=document.getElementById('scanVideo');if(!video){stopScanner();return}
+      video.srcObject=scannerStream;await video.play();
+      let detecting=false,lastCode='',lastAt=0;
+      scanTimer=setInterval(async()=>{
+        if(detecting||!video||video.readyState<2)return;
+        detecting=true;
+        try{
+          const codes=await detector.detect(video);
+          if(codes.length){
+            const value=normalizeBarcode(codes[0].rawValue),now=Date.now();
+            // Abaikan pembacaan berulang dari barcode yang masih tertahan di depan kamera.
+            if(value&&(value!==lastCode||now-lastAt>1800)){
+              lastCode=value;lastAt=now;
+              if(continuous){
+                if(onDetected)onDetected(value);else addByBarcode(value);
+                const status=document.getElementById('scanStatus');if(status)status.textContent=`Terbaca: ${value}. Barang diproses. Arahkan barcode berikutnya ke kamera; tekan Selesai jika sudah.`;
+              }else{
+                closeModal();if(onDetected)onDetected(value);else addByBarcode(value);
+              }
+            }
+          }
+        }catch(e){}finally{detecting=false}
+      },220);
+      document.getElementById('cancelScan').onclick=closeModal;
+    }catch(err){closeModal();notify('Kamera tidak bisa dibuka. Izinkan akses kamera atau gunakan scanner USB/Bluetooth.')}
   }
   function stopScanner(){if(scanTimer){clearInterval(scanTimer);scanTimer=null}if(scannerStream){scannerStream.getTracks().forEach(t=>t.stop());scannerStream=null}}
   function exportBackup(){const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});download(blob,`backup-kasir-${todayKey()}.json`)}
