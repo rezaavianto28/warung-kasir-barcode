@@ -1,4 +1,4 @@
-const CACHE = 'pesona-mart-v25-partial-profit';
+const CACHE = 'pesona-mart-v25-no-cart-header';
 const APP_FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', event => {

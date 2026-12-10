@@ -18,7 +18,7 @@
 <div class="app">
   <header class="top">
     <div class="topline">
-      <div><div class="brand" id="brandName">🛒 Kasir Warung</div><div class="sub" id="todayText"></div></div>
+      <div><div class="brand" id="brandName">Pesona Mart</div><div class="sub" id="todayText"></div></div>
     </div>
   </header>
   <main id="page" class="page"></main>
@@ -61,7 +61,7 @@
     if(page==='reports')root.innerHTML=reportsHTML();
     if(page==='settings')root.innerHTML=settingsHTML();
     bindPage();
-    document.getElementById('brandName').textContent='🛒 '+(data.shopName||'Pesona Mart');
+    document.getElementById('brandName').textContent=(data.shopName||'Pesona Mart');
     document.title=(data.shopName||'Pesona Mart');
   }
   function homeHTML(){const tx=todayTransactions(),stock=sum(data.products,p=>p.stock),low=data.products.filter(p=>p.stock<=5);return `
