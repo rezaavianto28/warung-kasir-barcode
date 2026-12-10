@@ -1,0 +1,28 @@
+KASIR WARUNG BARCODE - VERSI 1.0
+
+FITUR
+- Kasir dan keranjang belanja
+- Pencarian barang berdasarkan nama atau barcode
+- Scan barcode lewat kamera HP (browser yang mendukung BarcodeDetector)
+- Bisa memakai scanner barcode USB/Bluetooth yang terbaca seperti keyboard
+- Kelola barang, harga modal, harga jual, dan stok
+- Stok otomatis berkurang setelah transaksi selesai
+- Riwayat transaksi, laporan omzet, dan ekspor CSV
+- Cetak struk melalui menu cetak browser
+- Cadangkan dan pulihkan data dalam file JSON
+- Penyimpanan lokal di perangkat/browser, dapat digunakan offline setelah aplikasi dibuka pertama kali dan tersimpan
+
+CARA MENJALANKAN DI ANDROID
+1. Ekstrak file ZIP ini.
+2. Unggah isi folder ke hosting HTTPS, misalnya GitHub Pages. Scan kamera memerlukan HTTPS (atau localhost) dan izin kamera.
+3. Buka alamat aplikasi menggunakan Chrome di HP Android.
+4. Pilih menu Chrome > Tambahkan ke layar utama / Install aplikasi.
+5. Buka aplikasi, masuk ke menu Barang, lalu Tambah untuk memasukkan produk beserta barcode.
+6. Masuk ke menu Kasir dan gunakan tombol Scan kamera. Alternatifnya, hubungkan scanner USB/Bluetooth, lalu fokuskan kolom pencarian dan scan barcode.
+
+CATATAN PENTING
+- Ini aplikasi lokal satu perangkat, tanpa sinkronisasi cloud. Data tersimpan pada browser/perangkat tempat aplikasi digunakan.
+- Jangan hapus data browser atau uninstall aplikasi sebelum membuat cadangan JSON.
+- Untuk memindahkan data ke perangkat lain: Cadangkan dari perangkat lama, lalu Pulihkan file JSON di perangkat baru.
+- Pemindaian kamera menggunakan BarcodeDetector API. Dukungan format/browser dapat berbeda; scanner USB/Bluetooth menjadi alternatif.
+- Uji pencetakan struk dan scanner pada perangkat yang akan dipakai sebelum operasional.
