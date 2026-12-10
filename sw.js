@@ -1,4 +1,4 @@
-const CACHE = 'pesona-mart-v24-profit-backup';
+const CACHE = 'pesona-mart-v25-partial-profit';
 const APP_FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', event => {
