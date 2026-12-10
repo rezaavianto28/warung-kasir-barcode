@@ -1,13 +1,18 @@
 {
-  "name": "Kasir Warung Barcode",
-  "short_name": "Kasir Warung",
-  "description": "Aplikasi kasir sederhana untuk warung dengan scan barcode.",
+  "name": "Pesona Mart",
+  "short_name": "Pesona Mart",
+  "description": "Aplikasi kasir Pesona Mart dengan scan barcode.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f5f7f5",
   "theme_color": "#14532d",
   "icons": [
-    {"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
   ]
 }

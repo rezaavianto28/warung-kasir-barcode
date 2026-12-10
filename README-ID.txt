@@ -7,7 +7,7 @@ FITUR
 - Bisa memakai scanner barcode USB/Bluetooth yang terbaca seperti keyboard
 - Kelola barang, harga modal, harga jual, dan stok
 - Stok otomatis berkurang setelah transaksi selesai
-- Riwayat transaksi, laporan omzet, dan ekspor CSV
+- Riwayat transaksi, laporan omzet, dan ekspor Excel dan CSV
 - Cetak struk melalui menu cetak browser
 - Cadangkan dan pulihkan data dalam file JSON
 - Penyimpanan lokal di perangkat/browser, dapat digunakan offline setelah aplikasi dibuka pertama kali dan tersimpan
