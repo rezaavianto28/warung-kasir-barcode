@@ -1,4 +1,4 @@
-const CACHE = 'kasir-warung-v9-csv-comma';
+const CACHE = 'kasir-warung-v10-excel-report';
 const APP_FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', event => {

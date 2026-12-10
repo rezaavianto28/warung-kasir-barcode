@@ -96,7 +96,7 @@
   function productRowsHTML(q){const s=(q||'').toLowerCase();const list=data.products.filter(p=>p.name.toLowerCase().includes(s)||String(p.barcode||'').toLowerCase().includes(s));if(!list.length)return '<div class="card empty">Belum ada barang. Tekan Tambah untuk memasukkan barang pertama.</div>';return list.map(p=>`<div class="item"><div class="item-main"><div class="item-name">${esc(p.name)}</div><div class="item-meta">${p.barcode?`Barcode: ${esc(p.barcode)} • `:'Tanpa barcode • '}Modal ${rupiah(p.cost)}</div><div class="item-meta">Stok: <b>${p.stock}</b></div></div><div style="text-align:right"><div class="price">${rupiah(p.price)}</div><div class="row" style="margin-top:6px;justify-content:flex-end"><button class="btn sm" data-edit="${esc(p.id)}">Edit</button><button class="btn sm danger" data-delete="${esc(p.id)}">Hapus</button></div></div></div>`).join('')}
   function reportsHTML(){const tx=[...data.transactions].sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));const month=new Date().toISOString().slice(0,7);const monthTx=tx.filter(t=>String(t.createdAt).slice(0,7)===month);return `<div class="page-title">Laporan & riwayat</div><div class="grid"><div class="stat"><div class="label">Omzet hari ini</div><div class="value">${rupiah(totalToday())}</div></div><div class="stat"><div class="label">Omzet bulan ini</div><div class="value">${rupiah(sum(monthTx,t=>t.total))}</div></div></div>
     <div class="card" style="margin-top:14px"><div class="card-head"><h3>Riwayat transaksi</h3><span class="pill">${tx.length} transaksi</span></div><div class="history-list">${tx.length?tx.slice(0,50).map(t=>`<button class="item" style="text-align:left;width:100%" data-detail="${esc(t.id)}"><div class="item-main"><div class="item-name">${esc(t.invoice)}</div><div class="item-meta">${dateFmt(t.createdAt)} • ${t.items.length} jenis barang</div></div><div class="price">${rupiah(t.total)}</div><span class="muted">›</span></button>`).join(''):'<div class="empty">Belum ada transaksi yang selesai.</div>'}</div></div>
-    <div class="row"><button class="btn full" id="exportCsv">Ekspor laporan CSV</button></div><div class="footer-note">Laporan dihitung dari transaksi yang tersimpan di perangkat ini.</div>`}
+    <div class="row" style="gap:8px"><button class="btn primary full" id="exportExcel">Ekspor laporan Excel</button><button class="btn full" id="exportCsv">Ekspor CSV</button></div><div class="footer-note">Laporan dihitung dari transaksi yang tersimpan di perangkat ini.</div>`}
   function bindPage(){
     document.getElementById('startCashier')?.addEventListener('click',()=>setPage('cashier'));
     const cs=document.getElementById('cashSearch');if(cs){cs.addEventListener('input',e=>{search=e.target.value;document.getElementById('searchResults').innerHTML=searchResultsHTML()});cs.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addByBarcode(cs.value.trim());}});}
@@ -112,6 +112,7 @@
     document.getElementById('scanProduct')?.addEventListener('click',()=>openScanner(v=>{openProductForm(null,v)}));
     document.querySelectorAll('[data-detail]').forEach(b=>b.addEventListener('click',()=>showTransaction(b.dataset.detail)));
     document.getElementById('exportCsv')?.addEventListener('click',exportCSV);
+    document.getElementById('exportExcel')?.addEventListener('click',exportExcel);
     document.getElementById('shopNameBtn')?.addEventListener('click',openShopNameEditor);
     document.getElementById('backupBtn')?.addEventListener('click',exportBackup);
     document.getElementById('restoreBtn')?.addEventListener('click',()=>document.getElementById('restoreFile')?.click());
@@ -219,6 +220,56 @@
   function stopScanner(){if(scanTimer){clearInterval(scanTimer);scanTimer=null}if(scannerStream){scannerStream.getTracks().forEach(t=>t.stop());scannerStream=null}}
   function exportBackup(){const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});download(blob,`backup-kasir-${todayKey()}.json`)}
   function download(blob,name){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+  function xmlCell(value,type='String',style=''){
+    const safe=String(value??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+    return `<Cell${style?` ss:StyleID="${style}"`:''}><Data ss:Type="${type}">${safe}</Data></Cell>`;
+  }
+  function exportExcel(){
+    const tx=data.transactions||[];
+    const details=tx.flatMap(t=>(t.items||[]).map(i=>({invoice:t.invoice,date:dateFmt(t.createdAt),name:i.name,qty:Number(i.qty)||0,price:Number(i.price)||0,subtotal:(Number(i.qty)||0)*(Number(i.price)||0),total:Number(t.total)||0,method:t.paymentMethod||'Tunai'})));
+    const totalSales=tx.reduce((s,t)=>s+(Number(t.total)||0),0);
+    const paymentTotals={Tunai:0,QRIS:0,'Transfer bank':0};
+    tx.forEach(t=>{const m=t.paymentMethod||'Tunai';paymentTotals[m]=(paymentTotals[m]||0)+(Number(t.total)||0)});
+    const summaryRows=[
+      `<Row>${xmlCell(data.shopName||'Pesona Mart','String','Title')}</Row>`,
+      `<Row>${xmlCell('LAPORAN PENJUALAN','String','Subtitle')}</Row>`,
+      `<Row>${xmlCell('Tanggal ekspor: '+new Date().toLocaleDateString('id-ID'))}</Row>`,
+      `<Row/>`,
+      `<Row>${xmlCell('Ringkasan','String','Section')}</Row>`,
+      `<Row>${xmlCell('Total transaksi')}${xmlCell(tx.length,'Number','Number')}</Row>`,
+      `<Row>${xmlCell('Total penjualan')}${xmlCell(totalSales,'Number','Currency')}</Row>`,
+      `<Row>${xmlCell('Rata-rata transaksi')}${xmlCell(tx.length?Math.round(totalSales/tx.length):0,'Number','Currency')}</Row>`,
+      `<Row/>`,
+      `<Row>${xmlCell('Penjualan berdasarkan metode','String','Section')}</Row>`,
+      `<Row>${xmlCell('Tunai')}${xmlCell(paymentTotals.Tunai||0,'Number','Currency')}</Row>`,
+      `<Row>${xmlCell('QRIS')}${xmlCell(paymentTotals.QRIS||0,'Number','Currency')}</Row>`,
+      `<Row>${xmlCell('Transfer bank')}${xmlCell(paymentTotals['Transfer bank']||0,'Number','Currency')}</Row>`
+    ].join('');
+    const detailRows=[
+      `<Row>${['Invoice','Tanggal','Nama barang','Qty','Harga satuan','Subtotal barang','Total transaksi','Metode pembayaran'].map(x=>xmlCell(x,'String','Header')).join('')}</Row>`,
+      ...details.map(d=>`<Row>${[
+        xmlCell(d.invoice),xmlCell(d.date),xmlCell(d.name),xmlCell(d.qty,'Number','Number'),
+        xmlCell(d.price,'Number','Currency'),xmlCell(d.subtotal,'Number','Currency'),
+        xmlCell(d.total,'Number','Currency'),xmlCell(d.method)
+      ].join('')}</Row>`)
+    ].join('');
+    const workbook=`<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+<Styles>
+<Style ss:ID="Default" ss:Name="Normal"><Alignment ss:Vertical="Center"/><Font ss:FontName="Arial" ss:Size="10"/></Style>
+<Style ss:ID="Title"><Font ss:Bold="1" ss:Size="18" ss:Color="#166534"/></Style>
+<Style ss:ID="Subtitle"><Font ss:Bold="1" ss:Size="12"/></Style>
+<Style ss:ID="Section"><Font ss:Bold="1" ss:Size="11" ss:Color="#166534"/><Interior ss:Color="#DCFCE7" ss:Pattern="Solid"/></Style>
+<Style ss:ID="Header"><Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#166534" ss:Pattern="Solid"/><Alignment ss:Vertical="Center" ss:WrapText="1"/></Style>
+<Style ss:ID="Currency"><NumberFormat ss:Format="&quot;Rp&quot; #,##0"/></Style>
+<Style ss:ID="Number"><NumberFormat ss:Format="#,##0"/></Style>
+</Styles>
+<Worksheet ss:Name="Ringkasan"><Table ss:DefaultColumnWidth="150"><Column ss:Width="220"/><Column ss:Width="150"/>${summaryRows}</Table><WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><FreezePanes/><FrozenNoSplit/><SplitHorizontal>5</SplitHorizontal><TopRowBottomPane>5</TopRowBottomPane><ActivePane>2</ActivePane></WorksheetOptions></Worksheet>
+<Worksheet ss:Name="Detail Transaksi"><Table ss:DefaultColumnWidth="110"><Column ss:Width="190"/><Column ss:Width="115"/><Column ss:Width="210"/><Column ss:Width="55"/><Column ss:Width="110"/><Column ss:Width="120"/><Column ss:Width="130"/><Column ss:Width="120"/>${detailRows}</Table><WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><FreezePanes/><FrozenNoSplit/><SplitHorizontal>1</SplitHorizontal><TopRowBottomPane>1</TopRowBottomPane><ActivePane>2</ActivePane></WorksheetOptions></Worksheet>
+</Workbook>`;
+    download(new Blob([workbook],{type:'application/vnd.ms-excel;charset=utf-8'}),`laporan-kasir-${todayKey()}.xls`);
+  }
   function exportCSV(){
     const rows=[['Invoice','Tanggal','Nama barang','Qty','Harga','Subtotal','Total transaksi','Metode pembayaran'],
       ...data.transactions.flatMap(t=>t.items.map(i=>[t.invoice,dateFmt(t.createdAt),i.name,i.qty,i.price,i.qty*i.price,t.total,t.paymentMethod||'Tunai']))];
