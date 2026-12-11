@@ -45,12 +45,12 @@ PEMBARUAN V3.2 - MENU HUTANG PELANGGAN
 - Data barang dan transaksi versi sebelumnya tetap kompatibel.
 
 
-VERSI 3.3 - STOK & KULAKAN
-- Menu Barang memiliki tombol Catat kulakan dan Riwayat kulakan.
-- Saat kulakan dicatat, jumlah stok barang otomatis bertambah.
-- Harga modal barang diperbarui mengikuti harga kulakan terbaru.
+VERSI 3.3 - STOK & PEMBELIAN BARANG
+- Menu Barang memiliki tombol Catat pembelian dan Riwayat pembelian.
+- Saat pembelian dicatat, jumlah stok barang otomatis bertambah.
+- Harga modal barang diperbarui mengikuti harga pembelian terbaru.
 - Riwayat menyimpan barang, jumlah, harga modal, supplier, catatan, dan waktu pembelian.
-- Data kulakan ikut tersimpan dalam backup dan dipulihkan dari backup.
+- Data pembelian ikut tersimpan dalam backup dan dipulihkan dari backup.
 - Peringatan stok menipis menggunakan batas 5 unit atau kurang.
 
 PENTING: Sebelum memperbarui aplikasi, buat Cadangkan data dari menu Pengaturan. Data aplikasi tersimpan lokal pada perangkat ini. Jangan hapus data situs/browser atau uninstall aplikasi sebelum backup.
