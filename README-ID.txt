@@ -68,3 +68,6 @@ VERSI 3.5 - CADANGAN CLOUD SUPABASE
 Versi 3.6: sesi login pemilik Supabase dipulihkan otomatis saat aplikasi dibuka. Form login disembunyikan saat sesi masih aktif; logout tersedia secara manual. Penyimpanan lokal tetap digunakan saat offline.
 
 Versi 3.7: tampilan status login pemilik dibuat jelas (SUDAH LOGIN / Belum login), email pemilik tampil saat login, tombol login disembunyikan saat sesi aktif, dan tombol Lihat/Sembunyikan untuk password pada formulir login. Sesi Supabase dipulihkan otomatis saat aplikasi dibuka ketika internet tersedia.
+
+
+Versi 3.8: Reset data operasional dengan PIN 6-12 digit. Sebelum reset, aplikasi wajib berhasil membuat backup cloud dan mengunduh backup JSON lokal. Reset hanya mengosongkan transaksi, pembelian, pelanggan, dan pembayaran hutang; produk, barcode, harga, serta stok dipertahankan. Arsip cloud tidak dihapus. PIN disimpan sebagai hash SHA-256 di perangkat.
