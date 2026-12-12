@@ -54,3 +54,12 @@ VERSI 3.3 - STOK & PEMBELIAN BARANG
 - Peringatan stok menipis menggunakan batas 5 unit atau kurang.
 
 PENTING: Sebelum memperbarui aplikasi, buat Cadangkan data dari menu Pengaturan. Data aplikasi tersimpan lokal pada perangkat ini. Jangan hapus data situs/browser atau uninstall aplikasi sebelum backup.
+
+
+VERSI 3.5 - CADANGAN CLOUD SUPABASE
+- Menu Pengaturan menyediakan login pemilik, backup cloud manual, dan pemulihan cadangan cloud terakhir.
+- Setelah login, perubahan data yang disimpan melalui aplikasi dijadwalkan untuk dicadangkan otomatis saat internet tersedia.
+- Penyimpanan lokal tetap aktif untuk penggunaan offline.
+- Pastikan login dan backup cloud berhasil sebelum menghapus data situs atau mengganti perangkat.
+- Library Supabase JS dimuat dari CDN saat fitur cloud digunakan; transaksi lokal tetap dapat dipakai offline.
+- Konfigurasi project Supabase sudah disematkan sebagai URL dan Publishable Key. Jangan pernah menaruh Secret/service_role key di aplikasi.
