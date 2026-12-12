@@ -1,5 +1,5 @@
-// Pesona Mart v3.4 - cache-first untuk pembukaan aplikasi lebih cepat/offline.
-const CACHE = 'pesona-mart-v35-cloud-backup';
+// Pesona Mart v3.7 - cache-first untuk pembukaan aplikasi lebih cepat/offline.
+const CACHE = 'pesona-mart-v37-login-ui';
 const APP_FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {

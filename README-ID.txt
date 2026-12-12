@@ -66,3 +66,5 @@ VERSI 3.5 - CADANGAN CLOUD SUPABASE
 
 
 Versi 3.6: sesi login pemilik Supabase dipulihkan otomatis saat aplikasi dibuka. Form login disembunyikan saat sesi masih aktif; logout tersedia secara manual. Penyimpanan lokal tetap digunakan saat offline.
+
+Versi 3.7: tampilan status login pemilik dibuat jelas (SUDAH LOGIN / Belum login), email pemilik tampil saat login, tombol login disembunyikan saat sesi aktif, dan tombol Lihat/Sembunyikan untuk password pada formulir login. Sesi Supabase dipulihkan otomatis saat aplikasi dibuka ketika internet tersedia.

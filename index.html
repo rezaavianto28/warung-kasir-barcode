@@ -47,14 +47,14 @@
   let data=load(),page='home',cart=[],search='',scannerStream=null,scanTimer=null,toastTimer=null;
   const SUPABASE_URL='https://yysafsdyqoorhenwhzvj.supabase.co';
   const SUPABASE_PUBLISHABLE_KEY='sb_publishable_V-UfT0gLPE9gQMDnM9mIog_OOHxYc7C';
-  let cloudClient=null,cloudLoadPromise=null,cloudTimer=null,cloudBusy=false,cloudLastStatus='Belum terhubung';
+  let cloudClient=null,cloudLoadPromise=null,cloudTimer=null,cloudBusy=false,cloudAuthUser=null,cloudLastStatus='Belum terhubung';
   function load(){try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&Array.isArray(x.products)&&Array.isArray(x.transactions))return {...defaultData(),...x,customers:Array.isArray(x.customers)?x.customers:[],debtPayments:Array.isArray(x.debtPayments)?x.debtPayments:[],purchases:Array.isArray(x.purchases)?x.purchases:[]}}catch(e){}return defaultData()}
   function save(){localStorage.setItem(KEY,JSON.stringify(data));scheduleCloudBackup()}
   function loadSupabase(){if(cloudClient)return Promise.resolve(cloudClient);if(cloudLoadPromise)return cloudLoadPromise;cloudLoadPromise=new Promise((resolve,reject)=>{if(!navigator.onLine){reject(new Error('Internet belum tersedia.'));return;}const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';script.onload=()=>{try{cloudClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);resolve(cloudClient)}catch(e){reject(e)}};script.onerror=()=>reject(new Error('Library koneksi cloud tidak dapat dimuat.'));document.head.appendChild(script)});return cloudLoadPromise}
   function scheduleCloudBackup(){if(!cloudClient||!navigator.onLine)return;clearTimeout(cloudTimer);cloudTimer=setTimeout(()=>uploadCloudBackup(true),5000)}
   async function uploadCloudBackup(silent=false){if(cloudBusy)return;if(!navigator.onLine){if(!silent)notify('Internet belum tersedia. Data tetap tersimpan di HP.');return;}try{const client=await loadSupabase();const {data:{user}}=await client.auth.getUser();if(!user){if(!silent)notify('Login pemilik terlebih dahulu.');return;}cloudBusy=true;const snapshot={...data,backupFormat:'PesonaMartBackup',backupVersion:2,backupAt:new Date().toISOString()};const {error}=await client.from('pesona_mart_backups').insert({owner_id:user.id,backup_data:snapshot});if(error)throw error;cloudLastStatus='Cadangan cloud berhasil: '+new Date().toLocaleString('id-ID');const status=document.getElementById('cloudStatus');if(status)status.textContent=cloudLastStatus;if(!silent)notify('Cadangan Pesona Mart berhasil disimpan ke cloud.')}catch(e){cloudLastStatus='Gagal backup: '+(e.message||'Periksa koneksi dan aturan database');const status=document.getElementById('cloudStatus');if(status)status.textContent=cloudLastStatus;if(!silent)notify('Backup cloud gagal. Data lokal tetap aman.')}finally{cloudBusy=false}}
-  async function loginCloud(){try{if(!navigator.onLine)throw new Error('Hubungkan internet terlebih dahulu.');const email=document.getElementById('cloudEmail')?.value.trim(),password=document.getElementById('cloudPassword')?.value;if(!email||!password)throw new Error('Isi email dan password pemilik.');const client=await loadSupabase();const {error}=await client.auth.signInWithPassword({email,password});if(error)throw error;cloudLastStatus='Login berhasil. Siap mencadangkan data.';render();notify('Login pemilik berhasil.')}catch(e){notify('Login gagal: '+(e.message||'Periksa email dan password.'))}}
-  async function logoutCloud(){try{const client=await loadSupabase();const {error}=await client.auth.signOut();if(error)throw error;cloudLastStatus='Sudah logout';render();notify('Logout berhasil.')}catch(e){notify('Logout gagal: '+e.message)}}
+  async function loginCloud(){try{if(!navigator.onLine)throw new Error('Hubungkan internet terlebih dahulu.');const email=document.getElementById('cloudEmail')?.value.trim(),password=document.getElementById('cloudPassword')?.value;if(!email||!password)throw new Error('Isi email dan password pemilik.');const client=await loadSupabase();const {data:result,error}=await client.auth.signInWithPassword({email,password});if(error)throw error;cloudAuthUser=result.user||null;cloudLastStatus='Login berhasil. Sesi pemilik tersimpan di perangkat ini.';render();notify('Login pemilik berhasil.')}catch(e){notify('Login gagal: '+(e.message||'Periksa email dan password.'))}}
+  async function logoutCloud(){try{const client=await loadSupabase();const {error}=await client.auth.signOut();if(error)throw error;cloudAuthUser=null;cloudLastStatus='Sudah logout';render();notify('Logout berhasil.')}catch(e){notify('Logout gagal: '+e.message)}}
   async function restoreCloudBackup(){try{if(!navigator.onLine)throw new Error('Hubungkan internet terlebih dahulu.');const client=await loadSupabase();const {data:{user}}=await client.auth.getUser();if(!user)throw new Error('Login pemilik terlebih dahulu.');const {data:rows,error}=await client.from('pesona_mart_backups').select('id,backup_data,created_at').eq('owner_id',user.id).order('created_at',{ascending:false}).limit(1);if(error)throw error;if(!rows||!rows.length)throw new Error('Belum ada cadangan cloud untuk akun ini.');const obj=rows[0].backup_data;if(!obj||!Array.isArray(obj.products)||!Array.isArray(obj.transactions))throw new Error('Struktur cadangan cloud tidak valid.');if(!confirm(`Pulihkan cadangan cloud tanggal ${dateFmt(rows[0].created_at)}? Data lokal saat ini akan diganti. Sebaiknya unduh backup lokal terlebih dahulu.`))return;const next={...defaultData(),...obj,customers:Array.isArray(obj.customers)?obj.customers:[],debtPayments:Array.isArray(obj.debtPayments)?obj.debtPayments:[],purchases:Array.isArray(obj.purchases)?obj.purchases:[]};localStorage.setItem(KEY,JSON.stringify(next));data=next;cart=[];render();notify('Data berhasil dipulihkan dari cloud.')}catch(e){notify('Pemulihan gagal: '+(e.message||'Kesalahan tidak diketahui'))}}
   function notify(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.add('hidden'),2600)}
   function setPage(p){page=p;document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.page===p));render()}
@@ -89,7 +89,9 @@
   function settingsHTML(){return `
     <div class="page-title">Pengaturan</div>
     <div class="card"><div class="card-head"><h3>Identitas warung</h3></div><p class="muted small">Atur nama yang tampil di bagian atas aplikasi dan pada struk transaksi.</p><button class="btn full" id="shopNameBtn">Ubah nama warung</button></div>
-    <div class="card"><div class="card-head"><h3>Cadangan cloud Pesona Mart</h3><span class="pill">Supabase</span></div><p class="muted small">Login menggunakan akun pemilik yang dibuat di Supabase. Setelah login, cadangan dapat dikirim ke cloud dan dipulihkan di perangkat lain.</p><div class="field"><label>Email pemilik</label><input class="input" id="cloudEmail" type="email" autocomplete="username" placeholder="Email akun pemilik"></div><div class="field"><label>Password pemilik</label><input class="input" id="cloudPassword" type="password" autocomplete="current-password" placeholder="Password akun pemilik"></div><div class="row" style="flex-wrap:wrap"><button class="btn primary grow" id="cloudLoginBtn">Login pemilik</button><button class="btn ghost grow" id="cloudLogoutBtn">Logout</button></div><div class="note" id="cloudStatus">${esc(cloudLastStatus)}. Data lokal tetap menjadi penyimpanan utama saat offline.</div><div class="row" style="flex-wrap:wrap"><button class="btn primary grow" id="cloudBackupBtn">Cadangkan ke cloud</button><button class="btn ghost grow" id="cloudRestoreBtn">Pulihkan dari cloud</button></div></div>
+    <div class="card"><div class="card-head"><h3>Cadangan cloud Pesona Mart</h3><span class="pill">Supabase</span></div><p class="muted small">Akun pemilik digunakan untuk mengamankan cadangan cloud. Status login ditampilkan dengan jelas di bawah ini.</p>
+    ${cloudAuthUser?`<div class="note" style="border:1px solid #16a34a;background:#ecfdf5;color:#166534"><b>✓ SUDAH LOGIN</b><br>Login sebagai: ${esc(cloudAuthUser.email||'Pemilik Pesona Mart')}<br><span class="small">Sesi tersimpan di perangkat ini.</span></div><button class="btn ghost full" id="cloudLogoutBtn">Logout pemilik</button>`:`<div class="note" style="border:1px solid #f59e0b;background:#fffbeb;color:#92400e"><b>Belum login</b><br>Masukkan akun pemilik untuk mengaktifkan cadangan cloud.</div><div class="field"><label>Email pemilik</label><input class="input" id="cloudEmail" type="email" autocomplete="username" placeholder="Email akun pemilik"></div><div class="field"><label>Password pemilik</label><div class="row" style="gap:8px"><input class="input grow" id="cloudPassword" type="password" autocomplete="current-password" placeholder="Password akun pemilik" style="min-width:0"><button class="btn ghost" type="button" id="toggleCloudPassword" aria-label="Tampilkan password">Lihat</button></div></div><div class="row"><button class="btn primary full" id="cloudLoginBtn">Login pemilik</button></div>`}
+    <div class="note" id="cloudStatus">${esc(cloudLastStatus)}. Data lokal tetap menjadi penyimpanan utama saat offline.</div><div class="row" style="flex-wrap:wrap"><button class="btn primary grow" id="cloudBackupBtn">Cadangkan ke cloud</button><button class="btn ghost grow" id="cloudRestoreBtn">Pulihkan dari cloud</button></div></div>
     <div class="card"><div class="card-head"><h3>Cadangan file</h3></div><p class="muted small">Simpan salinan barang dan riwayat transaksi ke file sebagai perlindungan tambahan.</p><div class="row" style="flex-wrap:wrap"><button class="btn primary grow" id="backupBtn">Cadangkan data</button><button class="btn ghost grow" id="restoreBtn">Pulihkan data</button></div><input id="restoreFile" type="file" accept="application/json" class="hidden"></div>
     <div class="note">Sinkronisasi cloud berjalan setelah login dan saat data berubah ketika internet tersedia. Pastikan cadangan cloud berhasil sebelum menghapus data situs atau mengganti HP.</div>`}
   function cashierHTML(){const total=sum(cart,i=>i.price*i.qty);return `
@@ -174,6 +176,7 @@
     document.querySelectorAll('[data-customer-debt]').forEach(b=>b.addEventListener('click',()=>showCustomerDebt(b.dataset.customerDebt)));
     document.getElementById('shopNameBtn')?.addEventListener('click',openShopNameEditor);
     document.getElementById('cloudLoginBtn')?.addEventListener('click',loginCloud);
+    document.getElementById('toggleCloudPassword')?.addEventListener('click',()=>{const input=document.getElementById('cloudPassword');const btn=document.getElementById('toggleCloudPassword');if(!input||!btn)return;const show=input.type==='password';input.type=show?'text':'password';btn.textContent=show?'Sembunyikan':'Lihat';btn.setAttribute('aria-label',show?'Sembunyikan password':'Tampilkan password');});
     document.getElementById('cloudLogoutBtn')?.addEventListener('click',logoutCloud);
     document.getElementById('cloudBackupBtn')?.addEventListener('click',()=>uploadCloudBackup(false));
     document.getElementById('cloudRestoreBtn')?.addEventListener('click',restoreCloudBackup);
@@ -370,7 +373,25 @@
   document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>setPage(b.dataset.page)));
   document.getElementById('todayText').textContent=new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
-  if(navigator.onLine)loadSupabase().then(client=>client.auth.getSession()).catch(()=>{});
+  async function restoreCloudSession(){
+    if(!navigator.onLine)return;
+    try{
+      const client=await loadSupabase();
+      const {data:{session},error}=await client.auth.getSession();
+      if(error)throw error;
+      cloudAuthUser=session?.user||null;
+      cloudLastStatus=cloudAuthUser?'Sesi pemilik aktif dan dipulihkan otomatis.':'Belum login ke cloud.';
+      client.auth.onAuthStateChange((event,nextSession)=>{
+        cloudAuthUser=nextSession?.user||null;
+        cloudLastStatus=cloudAuthUser?'Sesi pemilik aktif.':'Sudah logout.';
+        if(page==='settings')render();
+        if(cloudAuthUser)scheduleCloudBackup();
+      });
+      if(page==='settings')render();
+    }catch(e){cloudLastStatus='Cloud belum tersambung. Data lokal tetap aman.';}
+  }
+  window.addEventListener('online',restoreCloudSession);
+  if(navigator.onLine)restoreCloudSession();
   render();
 })();
 </script>
