@@ -171,7 +171,14 @@
     document.getElementById('productSearch')?.addEventListener('input',e=>document.getElementById('productList').innerHTML=productRowsHTML(e.target.value));
     document.getElementById('productList')?.addEventListener('click',e=>{const edit=e.target.closest('[data-edit]');const del=e.target.closest('[data-delete]');if(edit)openProductForm(edit.dataset.edit);if(del)deleteProduct(del.dataset.delete)});
     document.getElementById('searchResults')?.addEventListener('click',e=>{const add=e.target.closest('[data-add]');if(add)addToCart(add.dataset.add)});
-    document.getElementById('scanProduct')?.addEventListener('click',()=>openScanner(v=>{openProductForm(null,v)}));
+    document.getElementById('scanProduct')?.addEventListener('click',()=>openScanner(v=>{
+      const input=document.getElementById('productSearch');
+      if(input){input.value=v;input.dispatchEvent(new Event('input',{bubbles:true}));}
+      const code=normalizeBarcode(v);
+      const found=data.products.find(p=>normalizeBarcode(p.barcode||'')===code);
+      if(found){notify('Barang ditemukan: '+found.name);}
+      else{notify('Barcode '+v+' belum terdaftar. Gunakan tombol + Tambah jika ingin mendaftarkan barang baru.');}
+    }));
     document.querySelectorAll('[data-detail]').forEach(b=>b.addEventListener('click',()=>showTransaction(b.dataset.detail)));
     document.getElementById('exportExcel')?.addEventListener('click',exportExcel);
     document.getElementById('addCustomer')?.addEventListener('click',openCustomerForm);

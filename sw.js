@@ -1,5 +1,5 @@
-// Pesona Mart v3.8.1 - cache refresh untuk pembukaan aplikasi lebih cepat/offline.
-const CACHE = 'pesona-mart-v381-reset-ui';
+// Pesona Mart v3.8.2 - scan barang fix untuk pembukaan aplikasi lebih cepat/offline.
+const CACHE = 'pesona-mart-v382-scan-fix';
 const APP_FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
