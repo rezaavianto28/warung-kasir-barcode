@@ -63,3 +63,6 @@ VERSI 3.5 - CADANGAN CLOUD SUPABASE
 - Pastikan login dan backup cloud berhasil sebelum menghapus data situs atau mengganti perangkat.
 - Library Supabase JS dimuat dari CDN saat fitur cloud digunakan; transaksi lokal tetap dapat dipakai offline.
 - Konfigurasi project Supabase sudah disematkan sebagai URL dan Publishable Key. Jangan pernah menaruh Secret/service_role key di aplikasi.
+
+
+Versi 3.6: sesi login pemilik Supabase dipulihkan otomatis saat aplikasi dibuka. Form login disembunyikan saat sesi masih aktif; logout tersedia secara manual. Penyimpanan lokal tetap digunakan saat offline.
