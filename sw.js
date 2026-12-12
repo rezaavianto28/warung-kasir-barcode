@@ -1,5 +1,5 @@
-// Pesona Mart v3.8.4 - PIN keypad refresh untuk pembukaan aplikasi lebih cepat/offline.
-const CACHE = 'pesona-mart-v384-custom-pin-modal';
+// Pesona Mart v3.9 - PIN keypad refresh untuk pembukaan aplikasi lebih cepat/offline.
+const CACHE = 'pesona-mart-v39-cash-management';
 const APP_FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
