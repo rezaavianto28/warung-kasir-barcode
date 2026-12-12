@@ -71,8 +71,8 @@
     const debt=(data.debtPayments||[]).filter(x=>x.cashSessionId===sid&&x.method==='Tunai');
     const moves=(data.cashMovements||[]).filter(x=>x.cashSessionId===sid);
     const total=a=>a.reduce((n,x)=>n+(Number(x.total??x.amount)||0),0);
-    const sales=total(tx), debtIn=total(debt), in=total(moves.filter(x=>x.type==='in')), out=total(moves.filter(x=>x.type==='out'));
-    return {sales,debtIn,in,out,expected:(Number(session.openingCash)||0)+sales+debtIn+in-out};
+    const sales=total(tx), debtIn=total(debt), cashInTotal=total(moves.filter(x=>x.type==='in')), out=total(moves.filter(x=>x.type==='out'));
+    return {sales,debtIn,in:cashInTotal,out,expected:(Number(session.openingCash)||0)+sales+debtIn+cashInTotal-out};
   }
   function cashHomeHTML(){
     const session=activeCashSession();
@@ -426,7 +426,7 @@
   }
   document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>setPage(b.dataset.page)));
   document.getElementById('todayText').textContent=new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-  if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+  if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=3.9.2',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
   async function restoreCloudSession(){
     if(!navigator.onLine)return;
     try{

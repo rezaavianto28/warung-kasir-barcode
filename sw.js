@@ -1,11 +1,17 @@
-// Pesona Mart v3.9 - PIN keypad refresh untuk pembukaan aplikasi lebih cepat/offline.
-const CACHE = 'pesona-mart-v391-cash-fix';
-const APP_FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
+// Pesona Mart v3.9.2 - network-first untuk memastikan halaman terbaru termuat.
+const CACHE = 'pesona-mart-v392';
+const APP_FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './icon-transparent-512.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    await cache.addAll(APP_FILES);
+    // Ambil shell terbaru dari server saat memasang service worker versi baru.
+    await Promise.all(APP_FILES.map(async path => {
+      try {
+        const response = await fetch(new Request(path, {cache: 'reload'}));
+        if (response && response.ok) await cache.put(path, response);
+      } catch (_) { /* File akan dicoba lagi saat aplikasi dibuka. */ }
+    }));
     await self.skipWaiting();
   })());
 });
@@ -24,23 +30,36 @@ self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
 
-  // Dokumen utama dan aset lokal langsung dilayani dari cache agar aplikasi segera tampil.
+  // Dokumen navigasi selalu mencoba server lebih dulu; cache hanya sebagai cadangan offline.
+  if (request.mode === 'navigate') {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request, {cache: 'no-store'});
+        if (response && response.ok) {
+          const cache = await caches.open(CACHE);
+          await cache.put('./index.html', response.clone());
+          await cache.put('./', response.clone());
+        }
+        return response;
+      } catch (_) {
+        return (await caches.match('./index.html')) || (await caches.match('./')) || Response.error();
+      }
+    })());
+    return;
+  }
+
+  // Aset lain tetap cache-first agar aplikasi cepat dan bisa dipakai offline.
   event.respondWith((async () => {
-    const cached = await caches.match(request, {ignoreSearch: request.mode === 'navigate'});
+    const cached = await caches.match(request);
     if (cached) return cached;
     try {
       const response = await fetch(request);
       if (response && response.ok) {
         const cache = await caches.open(CACHE);
-        const key = request.mode === 'navigate' ? './' : request;
-        await cache.put(key, response.clone());
+        await cache.put(request, response.clone());
       }
       return response;
-    } catch (error) {
-      if (request.mode === 'navigate') {
-        const shell = await caches.match('./index.html');
-        if (shell) return shell;
-      }
+    } catch (_) {
       return Response.error();
     }
   })());
