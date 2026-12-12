@@ -188,6 +188,9 @@
         <div class="tableline"><span>Transaksi dengan data modal</span><b>${monthProfit.knownCount} dari ${monthTx.length}</b></div>
         ${allProfit.unknownCount?`<div class="note">Perhitungan HPP dan laba di atas hanya mencakup ${allProfit.knownCount} transaksi yang memiliki catatan modal. Ada ${allProfit.unknownCount} transaksi lama tanpa catatan harga modal, sehingga tidak dimasukkan ke perhitungan. Total omzet tetap mencakup semua transaksi.</div>`:''}
       </div>
+      <div class="card"><div class="card-head"><h3>Riwayat kas harian</h3><span class="pill">${(data.cashSessions||[]).length} sesi</span></div>
+        ${(data.cashSessions||[]).length?[...(data.cashSessions||[])].sort((a,b)=>new Date(b.closedAt||b.openedAt)-new Date(a.closedAt||a.openedAt)).slice(0,30).map(session=>{const ct=cashTotals(session),closed=session.status==='closed';const moves=(data.cashMovements||[]).filter(m=>m.cashSessionId===session.id);return `<div class="card" style="padding:12px;margin:10px 0;background:var(--soft)"><div class="card-head"><b>${dateFmt(session.openedAt)}</b><span class="pill ${closed?'':'warn'}">${closed?'Ditutup':'Masih dibuka'}</span></div><div class="tableline"><span>Modal awal</span><b>${rupiah(session.openingCash)}</b></div><div class="tableline"><span>Penjualan tunai</span><b>${rupiah(ct.sales)}</b></div><div class="tableline"><span>Pembayaran hutang tunai</span><b>${rupiah(ct.debtIn)}</b></div><div class="tableline"><span>Uang masuk / keluar</span><b>${rupiah(ct.in)} / ${rupiah(ct.out)}</b></div><div class="tableline"><b>Kas seharusnya</b><b>${rupiah(closed?session.expectedCash:ct.expected)}</b></div>${closed?`<div class="tableline"><span>Uang fisik dihitung</span><b>${rupiah(session.actualCash)}</b></div><div class="tableline"><span>Selisih kas</span><b style="color:${Number(session.variance)===0?'var(--green)':'var(--red)'}">${rupiah(session.variance)}</b></div><div class="muted small">Ditutup: ${dateFmt(session.closedAt)}</div>`:''}${moves.length?`<details style="margin-top:8px"><summary>Rincian uang masuk/keluar (${moves.length})</summary>${moves.map(m=>`<div class="tableline"><span>${m.type==='in'?'Uang masuk':'Uang keluar'} · ${esc(m.note||'')}<br><span class="muted small">${dateFmt(m.createdAt)}</span></span><b>${rupiah(m.amount)}</b></div>`).join('')}</details>`:''}</div>`}).join(''):'<div class="empty">Belum ada riwayat kas harian. Riwayat akan tercatat setelah kasir dibuka dan ditutup.</div>'}
+      </div>
       <div class="card"><div class="card-head"><h3>Riwayat transaksi</h3><span class="pill">${tx.length} transaksi</span></div><div class="history-list">${tx.length?tx.slice(0,50).map(t=>`<button class="item" style="text-align:left;width:100%" data-detail="${esc(t.id)}"><div class="item-main"><div class="item-name">${esc(t.invoice)}</div><div class="item-meta">${dateFmt(t.createdAt)} • ${t.items.length} jenis barang</div></div><div class="price">${rupiah(t.total)}</div><span class="muted">›</span></button>`).join(''):'<div class="empty">Belum ada transaksi yang selesai.</div>'}</div></div>
       <div class="row"><button class="btn primary full" id="exportExcel">Ekspor laporan Excel</button></div>
       <div class="footer-note">Laba kotor = omzet dikurangi harga modal barang terjual. Belum termasuk biaya operasional, sewa, listrik, atau biaya QRIS.</div>`;
@@ -371,7 +374,11 @@
       `<Row>${xmlCell('Penjualan berdasarkan metode','String','Section')}</Row>`,
       `<Row>${xmlCell('Tunai')}${xmlCell(paymentTotals.Tunai||0,'Number','Currency')}</Row>`,
       `<Row>${xmlCell('QRIS')}${xmlCell(paymentTotals.QRIS||0,'Number','Currency')}</Row>`,
-      `<Row>${xmlCell('Transfer bank')}${xmlCell(paymentTotals['Transfer bank']||0,'Number','Currency')}</Row>`
+      `<Row>${xmlCell('Transfer bank')}${xmlCell(paymentTotals['Transfer bank']||0,'Number','Currency')}</Row>`,
+      `<Row/>`,
+      `<Row>${xmlCell('RIWAYAT KAS HARIAN','String','Section')}</Row>`,
+      `<Row>${['Tanggal buka','Tanggal tutup','Status','Modal awal','Penjualan tunai','Pembayaran hutang tunai','Uang masuk','Uang keluar','Kas seharusnya','Uang fisik','Selisih'].map(x=>xmlCell(x,'String','Header')).join('')}</Row>`,
+      ...(data.cashSessions||[]).map(cs=>{const c=cashTotals(cs);return `<Row>${[xmlCell(dateFmt(cs.openedAt)),xmlCell(cs.closedAt?dateFmt(cs.closedAt):'-'),xmlCell(cs.status==='closed'?'Ditutup':'Masih dibuka'),xmlCell(Number(cs.openingCash)||0,'Number','Currency'),xmlCell(c.sales,'Number','Currency'),xmlCell(c.debtIn,'Number','Currency'),xmlCell(c.in,'Number','Currency'),xmlCell(c.out,'Number','Currency'),xmlCell(cs.status==='closed'?Number(cs.expectedCash)||0:c.expected,'Number','Currency'),xmlCell(cs.status==='closed'?Number(cs.actualCash)||0:'Belum dihitung',cs.status==='closed'?'Number':'String',cs.status==='closed'?'Currency':''),xmlCell(cs.status==='closed'?Number(cs.variance)||0:'-',cs.status==='closed'?'Number':'String',cs.status==='closed'?'Currency':'')].join('')}</Row>`})
     ].join('');
     const detailRows=[
       `<Row>${['Invoice','Tanggal','Nama barang','Qty','Harga jual/unit','Modal/unit','Subtotal jual','Total modal','Laba kotor','Total transaksi','Metode pembayaran'].map(x=>xmlCell(x,'String','Header')).join('')}</Row>`,
@@ -426,7 +433,7 @@
   }
   document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>setPage(b.dataset.page)));
   document.getElementById('todayText').textContent=new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-  if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=3.9.2',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
+  if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=3.9.3',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
   async function restoreCloudSession(){
     if(!navigator.onLine)return;
     try{

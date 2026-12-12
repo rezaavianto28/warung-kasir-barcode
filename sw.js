@@ -1,5 +1,5 @@
 // Pesona Mart v3.9.2 - network-first untuk memastikan halaman terbaru termuat.
-const CACHE = 'pesona-mart-v392';
+const CACHE = 'pesona-mart-v393';
 const APP_FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './icon-transparent-512.png'];
 
 self.addEventListener('install', event => {
