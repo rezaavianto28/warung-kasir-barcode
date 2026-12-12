@@ -75,3 +75,15 @@ Versi 3.8: Reset data operasional dengan PIN 6-12 digit. Sebelum reset, aplikasi
 Versi 3.8.1: pembaruan cache service worker agar index.html versi reset operasional dimuat setelah deployment.
 
 Versi 3.8.2: tombol scan pada halaman Barang kini mencari barcode di daftar produk, tidak lagi membuka formulir Tambah Barang. Jika barcode belum terdaftar, aplikasi memberi pemberitahuan dan pengguna dapat menambah barang secara manual.
+
+
+VERSI 3.9 – MANAJEMEN KAS HARIAN
+- Tambah menu Kas harian di Beranda.
+- Buka kasir dengan mencatat modal awal.
+- Catat uang masuk tambahan dan uang keluar dengan keterangan.
+- Penjualan tunai dan pembayaran hutang tunai yang terjadi saat sesi aktif masuk ke hitungan kas.
+- QRIS dan transfer tidak dihitung sebagai uang tunai di laci.
+- Tutup kasir dengan memasukkan uang fisik; aplikasi menghitung kas seharusnya dan selisih.
+- Riwayat sesi kasir tersimpan dan ikut dalam backup JSON/cloud.
+- Data transaksi lama tetap utuh; transaksi lama tidak otomatis dimasukkan ke sesi kas baru.
+- Reset data operasional juga menghapus sesi dan pergerakan kas, tetapi tetap mempertahankan produk dan stok.
