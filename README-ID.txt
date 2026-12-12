@@ -71,3 +71,5 @@ Versi 3.7: tampilan status login pemilik dibuat jelas (SUDAH LOGIN / Belum login
 
 
 Versi 3.8: Reset data operasional dengan PIN 6-12 digit. Sebelum reset, aplikasi wajib berhasil membuat backup cloud dan mengunduh backup JSON lokal. Reset hanya mengosongkan transaksi, pembelian, pelanggan, dan pembayaran hutang; produk, barcode, harga, serta stok dipertahankan. Arsip cloud tidak dihapus. PIN disimpan sebagai hash SHA-256 di perangkat.
+
+Versi 3.8.1: pembaruan cache service worker agar index.html versi reset operasional dimuat setelah deployment.
